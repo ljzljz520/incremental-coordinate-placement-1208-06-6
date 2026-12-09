@@ -1,7 +1,7 @@
 {
   "name": "whiteboard-cell-bench",
   "version": "1.0.0",
-  "description": "Streaming whiteboard positioning bench with exact milli-cell confirmation, replay and a 4000-segment recording.",
+  "description": "Whiteboard positioning bench plus the downstream theatre stage marking sheet: cut-safe two-wing stream decoding, exact milli-cm 1cm tolerance verification, SSE event board and 4-terminal concurrency gate.",
   "type": "module",
   "private": true,
   "engines": {
@@ -10,14 +10,23 @@
   "scripts": {
     "test": "node --test",
     "bench": "node bench/confirm-bench.js",
+    "bench:stage": "node bench/stage-concurrency-bench.js",
     "demo": "node scripts/serve.js",
+    "stage:fixture": "node scripts/generate-stage-fixture.js",
+    "stage:verify": "node scripts/stage-verify.js",
+    "stage:serve": "node scripts/stage-serve.js",
     "generate:fixture": "node scripts/generate-recording.js"
   },
   "keywords": [
     "coordinate",
     "streaming",
     "fixed-point",
-    "replay"
+    "replay",
+    "theatre",
+    "stage",
+    "marking-sheet",
+    "sse",
+    "concurrency-bench"
   ],
   "license": "MIT"
 }

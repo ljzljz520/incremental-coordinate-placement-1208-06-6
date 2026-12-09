@@ -1,72 +1,40 @@
 #!/usr/bin/env node
 /**
- * Minimal static server for the browser demo. Serves `web/` plus the library
- * files under `src/` (mapped to `/lib/`), and refuses every other path.
+ * Demo server for the theatre stage marking sheet (downstream of the
+ * whiteboard positioning bench). Serves the stage acceptance page at `/`,
+ * the original whiteboard demo at `/whiteboard.html`, the `/lib/stage/*`
+ * ESM modules, the fixture files and the JSON/SSE API.
+ *
+ * Run: npm run demo  -> http://127.0.0.1:4173/
  */
 
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { extname, join, normalize } from 'node:path';
-
-const root = fileURLToPath(new URL('..', import.meta.url));
-
-const WEB_FILES = new Set(['index.html', 'app.js', 'styles.css']);
-const LIB_FILES = new Set([
-  'index.js',
-  'board.js',
-  'coord.js',
-  'ledger.js',
-  'stream.js',
-]);
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-};
-
-function resolvePath(pathname) {
-  if (pathname === '/' || pathname === '/index.html') {
-    return join(root, 'web', 'index.html');
-  }
-  const webMatch = /^\/web\/([^/]+)$/.exec(pathname);
-  if (webMatch && WEB_FILES.has(webMatch[1])) {
-    return join(root, 'web', webMatch[1]);
-  }
-  const libMatch = /^\/lib\/([^/]+)$/.exec(pathname);
-  if (libMatch && LIB_FILES.has(libMatch[1])) {
-    return join(root, 'src', normalize(libMatch[1]));
-  }
-  return null;
-}
+import {
+  StageMarkBoard,
+  buildStageFixture,
+  loadFixtureWhole,
+  startStageServer,
+} from '../src/stage/index.js';
 
 const port = Number(process.env.PORT ?? 4173);
+const board = new StageMarkBoard();
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url ?? '/', `http://${request.headers.host}`);
-  const file = resolvePath(url.pathname);
+const fixture = buildStageFixture();
+const loaded = loadFixtureWhole(board, fixture);
+if (loaded.errors.length > 0) {
+  console.error('fixture load errors:', loaded.errors.slice(0, 3));
+  process.exitCode = 1;
+}
 
-  if (file === null) {
-    response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end('not found\n');
-    return;
-  }
+const server = await startStageServer(board, { port, host: '127.0.0.1' });
 
-  try {
-    const body = await readFile(file);
-    response.writeHead(200, {
-      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      'cache-control': 'no-store',
-    });
-    response.end(body);
-  } catch {
-    response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-    response.end('server error\n');
-  }
-});
+console.log(`stage marking sheet: ${server.url}/`);
+console.log(`whiteboard bench:    ${server.url}/whiteboard.html`);
+console.log(`SSE cue stream:      ${server.url}/api/events`);
+console.log(`600-slip fixture:    ${fixture.expected.passed} passed / ${fixture.expected.failed} out of tolerance`);
 
-server.listen(port, '127.0.0.1', () => {
-  console.log(`whiteboard demo: http://127.0.0.1:${port}/`);
-});
+const shutdown = async () => {
+  await server.close();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

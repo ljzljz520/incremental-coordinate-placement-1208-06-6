@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>剧场舞台贴位单 · 验收窗口</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1018'/%3E%3Cpath d='M16 5c-4.4 0-8 3.6-8 8 0 5.6 8 14 8 14s8-8.4 8-14c0-4.4-3.6-8-8-8z' fill='%23e8b84b'/%3E%3Ccircle cx='16' cy='13' r='2.6' fill='%230c1018'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./stage.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>剧场舞台贴位单 <span class="sub">Stage Marking Sheet · 验收窗口</span></h1>
+        <p class="lede">
+          走位原始片段边收边出；左右侧台按「侧台 + 贴位编号」独立查证，重名演员互不干扰；
+          现场实测径向偏差 ≤ 1 cm 判过关。
+        </p>
+      </div>
+      <div class="status-cluster">
+        <span id="api-dot" class="dot dot-off" aria-hidden="true"></span>
+        <span id="api-status" class="api-status">正在检测服务…</span>
+        <span id="hash-badge" class="hash-badge" title="本地投影与服务端事件日志的 FNV 场景哈希">hash —</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="kpi-row" aria-label="验收汇总">
+        <div class="kpi kpi-total"><span class="kpi-value" id="kpi-total">600</span><span class="kpi-label">乱序走位签</span></div>
+        <div class="kpi kpi-pass"><span class="kpi-value" id="kpi-pass">—</span><span class="kpi-label">实贴 ≤ 1cm 过关</span></div>
+        <div class="kpi kpi-fail"><span class="kpi-value" id="kpi-fail">—</span><span class="kpi-label">超差退回</span></div>
+        <div class="kpi kpi-cancel"><span class="kpi-value" id="kpi-cancel">—</span><span class="kpi-label">撤单</span></div>
+        <div class="kpi kpi-revise"><span class="kpi-value" id="kpi-revise">—</span><span class="kpi-label">改签</span></div>
+        <div class="kpi kpi-side"><span class="kpi-value" id="kpi-side">L 0 / R 0</span><span class="kpi-label">两侧台过关数</span></div>
+      </section>
+
+      <section class="workspace">
+        <div class="stage-column">
+          <div class="panel stage-panel">
+            <div class="panel-head">
+              <h2>舞台俯视图 <span class="panel-note">点击贴点或表格错项可跳回那一刻</span></h2>
+              <div class="stage-tools">
+                <button id="play-btn" type="button" class="btn">▶ 播放时刻</button>
+                <button id="latest-btn" type="button" class="btn ghost">回到最新</button>
+                <label class="toggle"><input type="checkbox" id="show-cancelled" checked /> 撤单残影</label>
+              </div>
+            </div>
+            <div class="svg-wrap">
+              <svg id="stage-svg" viewBox="0 0 1000 700" role="img" aria-label="舞台俯视图，含左右侧台、计划贴点与实测偏差"></svg>
+              <div id="loupe" class="loupe" hidden>
+                <div class="loupe-title" id="loupe-title">偏差放大</div>
+                <svg id="loupe-svg" viewBox="0 0 260 200" aria-label="选中贴位的计划与实测放大图"></svg>
+                <div class="loupe-readout" id="loupe-readout"></div>
+              </div>
+            </div>
+            <div class="scrubber">
+              <span class="scrub-label">事件时刻 seq <b id="seq-label">—</b></span>
+              <input id="time-slider" type="range" min="0" max="1247" step="1" value="1247" aria-label="事件时间轴" />
+              <div class="scrub-nav">
+                <button id="prev-error" type="button" class="btn small">← 上一错项</button>
+                <button id="next-error" type="button" class="btn small">下一错项 →</button>
+                <span id="error-pos" class="error-pos"></span>
+              </div>
+            </div>
+            <div id="selection-readout" class="selection-readout" aria-live="polite">
+              尚未选中贴位：在右侧验收表点任意一行（红色为超差项），俯视图会跳到该次实测提交的瞬间。
+            </div>
+          </div>
+
+          <div class="panel frag-panel">
+            <div class="panel-head">
+              <h2>原始片段容错演练</h2>
+              <span class="panel-note">负号、小数、演员姓名任意切开；两路消息混送，结果须与逐路整串一致</span>
+            </div>
+            <div class="frag-controls">
+              <button id="run-anim" type="button" class="btn">▶ 播放切段混送</button>
+              <button id="run-exhaustive" type="button" class="btn ghost">穷举敏感串全部切分点对</button>
+              <button id="run-full" type="button" class="btn ghost">600 签 × 多种子等价</button>
+              <span id="frag-status" class="frag-status">就绪：内置敏感串 9 条记录</span>
+            </div>
+            <div id="frag-result" class="frag-result" aria-live="polite"></div>
+            <div class="route-lanes">
+              <div class="lane lane-l">
+                <h3>左侧台通道 L</h3>
+                <ul id="lane-L" class="lane-list"></ul>
+              </div>
+              <div class="lane lane-r">
+                <h3>右侧台通道 R</h3>
+                <ul id="lane-R" class="lane-list"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-column">
+          <div class="panel table-panel">
+            <div class="panel-head">
+              <h2>贴位验收窗口 <span id="table-count" class="count-badge">600 行</span></h2>
+            </div>
+            <div class="table-controls">
+              <div class="chips" id="filter-chips" role="tablist" aria-label="判定筛选">
+                <button type="button" class="chip active" data-filter="all">全部 <b id="cnt-all">600</b></button>
+                <button type="button" class="chip chip-pass" data-filter="pass">过关 <b id="cnt-pass">—</b></button>
+                <button type="button" class="chip chip-fail" data-filter="fail">超差 <b id="cnt-fail">—</b></button>
+                <button type="button" class="chip chip-cancel" data-filter="cancel">撤单 <b id="cnt-cancel">12</b></button>
+              </div>
+              <input id="search" type="search" placeholder="搜演员 / 编号 / 颜色，如 林夏、L-012、朱红" aria-label="搜索贴位" />
+            </div>
+            <div class="table-scroll">
+              <table id="slip-table">
+                <thead>
+                  <tr>
+                    <th>贴位编号</th>
+                    <th>演员</th>
+                    <th>侧台</th>
+                    <th>领标</th>
+                    <th class="num">方案 x, y (cm)</th>
+                    <th class="num">实测 x, y (cm)</th>
+                    <th class="num">独立偏差</th>
+                    <th>判定</th>
+                  </tr>
+                </thead>
+                <tbody id="slip-tbody"></tbody>
+              </table>
+              <div id="table-empty" class="table-empty" hidden>没有匹配的贴位记录。</div>
+            </div>
+          </div>
+
+          <div class="panel live-panel">
+            <div class="panel-head">
+              <h2>实时终端 · 改签联动</h2>
+              <span id="live-conn" class="conn-pill conn-off">SSE 未连接</span>
+            </div>
+            <form id="revise-form" class="revise-form">
+              <label>侧台
+                <select id="rv-side">
+                  <option value="L">左侧台 L</option>
+                  <option value="R">右侧台 R</option>
+                </select>
+              </label>
+              <label>贴位编号 <input id="rv-id" value="L-001" spellcheck="false" required /></label>
+              <label>x (cm) <input id="rv-x" value="100" inputmode="decimal" required /></label>
+              <label>y (cm) <input id="rv-y" value="0" inputmode="decimal" required /></label>
+              <label>颜色 <input id="rv-color" placeholder="如 #D7263D 或 朱红" spellcheck="false" /></label>
+              <button type="submit" class="btn">提交改签</button>
+            </form>
+            <div class="live-meta">
+              <div>服务端最新 seq：<b id="live-seq">—</b></div>
+              <div>终端副本 hash：<b id="live-hash">—</b></div>
+              <div id="live-parity" class="parity">等待 SSE 事件…</div>
+              <div id="revise-ack" class="revise-ack" aria-live="polite"></div>
+            </div>
+            <div class="bench-drill">
+              <button id="drill-btn" type="button" class="btn">4 终端 × 10 并发改签演练（页面内）</button>
+              <span id="drill-status" class="drill-status"></span>
+              <div id="drill-stats" class="drill-stats" hidden></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span>确定性夹具 fixtures/stage-slips-600.json（种子 20261209，600 份乱序交回签）</span>
+        <span>过关线：径向偏差 ≤ 1 cm，精确整数平方比较，边界含等号</span>
+        <span>并发闸门：4 终端改签，双核 P95 &lt; 105 ms（<code>npm run bench:stage</code>）</span>
+      </footer>
+    </main>
+    <script type="module" src="./stage-app.js"></script>
+  </body>
+</html>
