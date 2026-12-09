@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>白板定位台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="bench">
+      <header>
+        <h1>白板定位台</h1>
+        <p class="lede">
+          坐标逐段传入，只有被分隔符或回车确认的完整位置才会进入历史。
+          移动前可以先试演，历史里的落点按确认顺序逐次回看。
+        </p>
+      </header>
+
+      <section class="panel input-panel">
+        <label for="coords">坐标流（空格 / 逗号 / 分号分隔）</label>
+        <textarea
+          id="coords"
+          spellcheck="false"
+          placeholder="2.5 2.05 -0 0 1e-1"
+        ></textarea>
+        <div class="row">
+          <button id="confirm" type="button">确认待定</button>
+          <button id="clear" type="button" class="ghost">清空</button>
+          <span id="pending" class="pending" aria-live="polite"></span>
+        </div>
+        <p class="hint" id="hint">
+          输入末尾没有分隔符的片段不会进入历史，例如断在“2.0”的部分会保持待定。
+        </p>
+      </section>
+
+      <section class="panel board-panel">
+        <div class="board-head">
+          <h2>白板</h2>
+          <span id="marker-readout" class="readout">标记 0</span>
+        </div>
+        <div id="board" class="board" role="img" aria-label="坐标白板">
+          <div class="axis axis-x"></div>
+          <div class="axis axis-y"></div>
+          <div id="marker" class="marker"></div>
+          <div id="draft-marker" class="draft-marker"></div>
+          <ul id="trail" class="trail"></ul>
+        </div>
+        <form id="revise" class="row">
+          <label for="delta">试演移动</label>
+          <input id="delta" value="2.5" spellcheck="false" />
+          <button type="submit">试演</button>
+          <button id="commit-draft" type="button" disabled>提交落点</button>
+          <button id="cancel-draft" type="button" class="ghost" disabled>取消</button>
+        </form>
+        <p class="hint">试演只移动虚线标记，不写入历史；提交后才成为确认落点。</p>
+      </section>
+
+      <section class="panel history-panel">
+        <div class="board-head">
+          <h2>确认过的落点</h2>
+          <span id="count" class="readout">0 段</span>
+        </div>
+        <div class="row">
+          <label for="window-start">回看窗口</label>
+          <input id="window-start" type="number" min="0" value="0" />
+          <label for="window-size">段数</label>
+          <input id="window-size" type="number" min="1" value="20" />
+          <button id="skip-start" type="button" class="ghost">从头</button>
+          <button id="skip-end" type="button" class="ghost">到末尾</button>
+        </div>
+        <ol id="history" class="history"></ol>
+        <p class="hint" id="replay-note">
+          回看只读取已确认的切片，顺序与整段提交保持一致。
+        </p>
+      </section>
+
+      <section class="panel error-panel">
+        <h2>被跳过的片段</h2>
+        <ol id="errors" class="errors"></ol>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "whiteboard-cell-bench",
+  "version": "1.0.0",
+  "description": "Streaming whiteboard positioning bench with exact milli-cell confirmation, replay and a 4000-segment recording.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "bench": "node bench/confirm-bench.js",
+    "demo": "node scripts/serve.js",
+    "generate:fixture": "node scripts/generate-recording.js"
+  },
+  "keywords": [
+    "coordinate",
+    "streaming",
+    "fixed-point",
+    "replay"
+  ],
+  "license": "MIT"
+}
